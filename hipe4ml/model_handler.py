@@ -302,7 +302,8 @@ class ModelHandler:
         return None
 
     def optimize_params_optuna(self, data, hyperparams_ranges, cross_val_scoring, nfold=5, direction='maximize',
-                               optuna_sampler=None, resume_study=None, save_study=None, **kwargs):
+                               optuna_sampler=None, resume_study=None, save_study=None,
+                               log_scale_params=None, **kwargs):
         """
         Perform hyperparameter optimization of ModelHandler using the Optuna module.
         The model hyperparameters are automatically set as the ones that provided the
@@ -359,6 +360,11 @@ class ModelHandler:
             A string indicating the filename of the study. If None,
             the study is not saved into a file.
 
+        log_scale_params: list
+            A list of parameter names that should be optimized on a logarithmic scale.
+            The passed parameters must be present in hyperparams_ranges.
+            If None, no parameter is optimized on a logarithmic scale.
+
         **kwargs: dict
             Optuna study parameters
 
@@ -377,6 +383,11 @@ class ModelHandler:
 
         x_train, y_train, _, _ = data
 
+        log_scale_params = set(log_scale_params or [])
+        unknown = log_scale_params - set(hyperparams_ranges)
+        if unknown:
+            raise ValueError(f"log_scale_params not in hyperparams_ranges: {sorted(unknown)}")
+
         def __get_int_or_float(hyperparams_ranges, trial):
 
             params = {}
@@ -384,10 +395,10 @@ class ModelHandler:
             for key in hyperparams_ranges:
                 if isinstance(hyperparams_ranges[key][0], int):
                     params[key] = trial.suggest_int(
-                        key, hyperparams_ranges[key][0], hyperparams_ranges[key][1])
+                        key, hyperparams_ranges[key][0], hyperparams_ranges[key][1], log=key in log_scale_params)
                 elif isinstance(hyperparams_ranges[key][0], float):
                     params[key] = trial.suggest_float(
-                        key, hyperparams_ranges[key][0], hyperparams_ranges[key][1])
+                        key, hyperparams_ranges[key][0], hyperparams_ranges[key][1], log=key in log_scale_params)
 
             return params
 
